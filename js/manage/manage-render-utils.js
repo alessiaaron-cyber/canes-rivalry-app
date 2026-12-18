@@ -18,11 +18,11 @@ window.CR = window.CR || {};
     return `<button class="cr-icon-button ${className}" type="button" ${attrs} aria-label="${escapeHtml(label)}">${iconSvg(icon)}</button>`;
   }
 
-  function renderActionRow({ title, meta, attrs = '', actionsHtml = '', muted = false, chevron = false, tag = 'button' }) {
+  function renderActionRow({ title, meta, badge = '', attrs = '', actionsHtml = '', muted = false, chevron = false, tag = 'button' }) {
     const safeTag = tag === 'article' ? 'article' : 'button';
     const typeAttr = safeTag === 'button' ? 'type="button"' : '';
     const suffix = actionsHtml || (chevron ? '<span class="cr-action-chevron">›</span>' : '');
-    return `<${safeTag} class="cr-action-row ${muted ? 'is-muted' : ''}" ${typeAttr} ${attrs}><div class="cr-action-copy"><strong>${escapeHtml(title)}</strong>${meta ? `<span>${escapeHtml(meta)}</span>` : ''}</div>${suffix}</${safeTag}>`;
+    return `<${safeTag} class="cr-action-row ${muted ? 'is-muted' : ''}" ${typeAttr} ${attrs}><div class="cr-action-copy"><strong>${escapeHtml(title)}</strong>${badge ? `<span class="cr-pill warning">${escapeHtml(badge)}</span>` : ''}${meta ? `<span>${escapeHtml(meta)}</span>` : ''}</div>${suffix}</${safeTag}>`;
   }
 
   function renderToggleRow({ key, label, hint, checked }) {

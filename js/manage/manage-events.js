@@ -153,6 +153,10 @@ window.CR = window.CR || {};
     const current = state(); const draft = current.scheduleDraft || {}; const opponent = String(draft.opponent || '').trim().toUpperCase(); const date = String(draft.date || '').trim();
     if (!date || !opponent) { CR.showToast?.({ message: 'Add a date and opponent first' }); return; }
     const payload = { date, opponent, type: draft.type || 'Regular Season', firstPicker: pickerLabelFromDraft(draft, current), firstPickerUserId: draft.firstPickerUserId || null };
+    const originalPicker = current.editingScheduleGameId
+      ? current.schedule.find((game) => String(game.id) === String(current.editingScheduleGameId))?.firstPickerUserId
+      : nextManualFirstPicker(current)?.id;
+    payload.overridePicker = Boolean(payload.firstPickerUserId && payload.firstPickerUserId !== originalPicker);
     try { CR.ui?.setActionBusy?.(button, true, { label: 'Saving…' }); if (current.editingScheduleGameId) await CR.manageDataService.updateGame(current.editingScheduleGameId, payload); else await CR.manageDataService.createGame(payload); resetScheduleDraft(); current.scheduleSheetOpen = false; rerender(); await refreshManageAndGameDay(); CR.showToast?.({ message: `${opponent} game ${current.editingScheduleGameId ? 'updated' : 'added'}` }); }
     catch (error) { console.error('Game save failed', error); CR.showToast?.({ message: error?.message || 'Could not save game', tier: 'warning' }); }
     finally { CR.ui?.setActionBusy?.(button, false); }
