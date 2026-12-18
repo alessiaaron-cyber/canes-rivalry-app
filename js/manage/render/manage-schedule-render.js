@@ -57,7 +57,7 @@ window.CR.manageRenderModules = window.CR.manageRenderModules || {};
     const scheduleRows = (state.schedule || []).map((game) => {
       const locked = Boolean(game.locked);
       const dateLabel = game.date || 'Date TBD';
-      const statusLabel = game.status === 'Final' ? 'Protected final' : (game.status || 'Scheduled');
+      const statusLabel = game.status === 'Final' ? 'Protected\u00a0final' : (game.status || 'Scheduled');
 
       const actionsHtml = `
         <div class="cr-row-icon-actions">
@@ -79,7 +79,7 @@ window.CR.manageRenderModules = window.CR.manageRenderModules || {};
         title: `${dateLabel} · ${game.opponent}`,
         badge: game.usedCarryForward ? '↻ Carryover' : '',
         meta: game.usedCarryForward
-          ? `${game.type} · ${game.firstPicker} assigned first · ${statusLabel}`
+          ? `${game.type === 'Regular Season' ? 'Regular' : game.type} · ${game.firstPicker} assigned first · ${statusLabel}`
           : `${game.type} · ${game.firstPicker} picks first · ${statusLabel}`,
         actionsHtml,
         muted: locked,

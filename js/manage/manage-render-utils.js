@@ -22,7 +22,7 @@ window.CR = window.CR || {};
     const safeTag = tag === 'article' ? 'article' : 'button';
     const typeAttr = safeTag === 'button' ? 'type="button"' : '';
     const suffix = actionsHtml || (chevron ? '<span class="cr-action-chevron">›</span>' : '');
-    return `<${safeTag} class="cr-action-row ${muted ? 'is-muted' : ''}" ${typeAttr} ${attrs}><div class="cr-action-copy"><strong>${escapeHtml(title)}</strong>${badge ? `<span class="cr-pill warning">${escapeHtml(badge)}</span>` : ''}${meta ? `<span>${escapeHtml(meta)}</span>` : ''}</div>${suffix}</${safeTag}>`;
+    return `<${safeTag} class="cr-action-row ${muted ? 'is-muted' : ''}" ${typeAttr} ${attrs}><div class="cr-action-copy"><strong class="${badge ? 'cr-action-title-badged' : ''}">${escapeHtml(title)}${badge ? `<span class="cr-pill cr-carryover">${escapeHtml(badge)}</span>` : ''}</strong>${meta ? `<span>${escapeHtml(meta)}</span>` : ''}</div>${suffix}</${safeTag}>`;
   }
 
   function renderToggleRow({ key, label, hint, checked }) {

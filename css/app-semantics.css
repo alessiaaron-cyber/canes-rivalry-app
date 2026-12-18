@@ -243,3 +243,16 @@ button,
 .manage-card .cr-button.primary,
 .manage-card .cr-button.add,
 .manage-card .cr-button.save { margin-top: 18px; }
+
+.cr-pill.cr-carryover {
+  display: inline-flex;
+  width: fit-content;
+  margin: 0;
+  background: #eef2f6;
+  border: 1px solid #cfd7e1;
+  color: #5f6b7a;
+  font-size: 11px;
+  line-height: 1.2;
+  letter-spacing: .01em;
+  text-transform: none;
+}

@@ -603,3 +603,10 @@
   text-transform: none;
   letter-spacing: 0.02em;
 }
+.history-game-labels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.history-game-labels .history-log-kicker { white-space: nowrap; }
