@@ -28,3 +28,21 @@ test('Schedule distinguishes assigned priority from a fresh draft', () => {
   assert(html.includes('Test assigned first'));
   assert(html.includes('Test picks first'));
 });
+
+test('History uses saved priority for regular and playoff games and skips unknown IDs', () => {
+  CR.historyRawPicks = [{ game_id: 25, is_carry_forward: true, player_name: 'Test' }];
+  const users = [{ id: 'j', displayName: 'Julie' }, { id: 'a', displayName: 'Aaron' }];
+  const gameLog = [
+    { id: 24, date: '2026-11-22', firstPickerUserId: 'j' },
+    { id: 25, date: '2026-11-25', first_picker_user_id: 'a', playoff: true },
+    { id: 26, date: '2026-11-28', firstPickerUserId: 'unknown' },
+    { id: 27, date: '2026-11-30' }
+  ];
+  const html = CR.historyRender.renderAllGames({ users, gameLog });
+  assert.deepEqual([...html.matchAll(/class="history-log-subtitle">([^<]*)/g)].map(match => match[1]), [
+    '2026-11-22 · Julie picked first',
+    '2026-11-25 · Aaron assigned first',
+    '2026-11-28',
+    '2026-11-30'
+  ]);
+});
