@@ -1,3 +1,4 @@
+import { rosterNamesById } from "../_shared/player-identity.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const NHL_BASE = "https://api-web.nhle.com/v1";
@@ -175,6 +176,8 @@ function buildPlayerMap(playByPlay: any, boxscore: any) {
   const map = new Map<number, string>();
   collectPlayersDeep(map, playByPlay);
   collectPlayersDeep(map, boxscore);
+  // The box score often supplies only a first initial.
+  for (const [id, name] of rosterNamesById(playByPlay)) map.set(id, name);
   return map;
 }
 
