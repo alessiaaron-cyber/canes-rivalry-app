@@ -13,7 +13,7 @@ create table public.games(
 create table public.picks(game_id bigint references public.games,owner_user_id uuid,pick_slot int,
   player_name text,original_pick_text text,goals int,assists int,points int,is_carry_forward boolean,
   picked_by_user_id uuid,updated_by_user_id uuid,updated_at timestamptz,unique(game_id,owner_user_id,pick_slot));
-\ir ../supabase/migrations/20261218000000_carryover_rotation.sql
+\ir ../supabase/migrations/20261218145551_carryover_rotation.sql
 insert into seasons values (1,true),(2,false);
 insert into user_profiles select md5(n::text)::uuid,n,true from generate_series(1,2) n;
 insert into games(id,season_id,game_number,first_picker_user_id,current_pick_user_id)
