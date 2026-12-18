@@ -205,6 +205,7 @@ window.CR = window.CR || {};
 
       return {
         currentSeasonId,
+        players,
         users,
         seasons,
         games,

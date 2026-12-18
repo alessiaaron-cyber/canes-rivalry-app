@@ -34,3 +34,38 @@ test('Game Day preserves stored scores and uses matched first goals for fallback
   assert.deepEqual(state.live.users.a.map(p => [p.firstGoal, p.points]),
     [[true, 3], [true, 0], [false, 0]]);
 });
+
+test('History editor awards the bonus only for an unambiguous initial', (t) => {
+  require('../js/history/history-model.js');
+  require('../js/history/history-events.js');
+  const listeners = {};
+  const root = { dataset: {}, addEventListener(type, fn) { listeners[type] = fn; } };
+  const previous = global.document;
+  t.after(() => { global.document = previous; delete CR.historyData; });
+  global.document = { querySelector: () => root };
+  CR.historyEvents.bindHistoryEvents();
+
+  const points = {};
+  const card = { querySelector: selector => ({
+    '[data-history-goals="1"]': { value: '2' },
+    '[data-history-assists="1"]': { value: '2' },
+    '[data-history-pick-name="1"]': { value: 'Jackson Blake' },
+    '[data-history-pick-points="1"]': points
+  })[selector] };
+  const form = { dataset: { historyGameId: '33' }, querySelector: selector => ({
+    '[data-history-first-goal="1"]': target,
+    '[data-history-side="first"]': { querySelectorAll: () => [card] }
+  })[selector] };
+  const target = { value: 'J. Blake', closest: () => form, matches: () => true };
+  const players = [{ id: 1, name: 'Jackson Blake' }];
+  CR.historyData = CR.historyModel.build({ players });
+  listeners.input({ target });
+  assert.equal(points.textContent, '7 pts');
+  players.push({ id: 2, name: 'James Blake' });
+  CR.historyData = CR.historyModel.build({ players });
+  listeners.input({ target });
+  assert.equal(points.textContent, '6 pts');
+  target.value = 'Blake, Jackson';
+  listeners.input({ target });
+  assert.equal(points.textContent, '7 pts');
+});
