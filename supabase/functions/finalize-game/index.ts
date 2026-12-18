@@ -1,3 +1,4 @@
+import { resolveName } from "../_shared/player-identity.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -94,27 +95,14 @@ async function isAuthorized(req: Request) {
   return { ok: true, via: "auth", user: data.user, email: userEmail };
 }
 
-function normalizeName(name: any) {
+// Preserve the existing duplicate-pick validation independently of scoring.
+function duplicateKey(name: any) {
   return String(name || "")
     .toLowerCase()
     .replace(/,/g, " ")
     .replace(/[^a-z0-9\s]/g, "")
     .replace(/\s+/g, " ")
     .trim();
-}
-
-function nameMatches(a: any, b: any) {
-  const aa = normalizeName(a);
-  const bb = normalizeName(b);
-  if (!aa || !bb) return false;
-  if (aa === bb) return true;
-
-  const ap = aa.split(" ").filter(Boolean);
-  const bp = bb.split(" ").filter(Boolean);
-
-  if ([...ap].sort().join(" ") === [...bp].sort().join(" ")) return true;
-
-  return !!ap.at(-1) && !!bp.at(-1) && ap.at(-1) === bp.at(-1);
 }
 
 function safeNumber(value: unknown, fallback: number) {
@@ -168,7 +156,7 @@ function pickPoints(
   const g = Number(goals || 0);
   const a = Number(assists || 0);
   const bonus =
-    playerName && firstGoal && nameMatches(playerName, firstGoal) && g > 0
+    playerName && firstGoal && resolveName(playerName, [firstGoal], false) && g > 0
       ? Number(scoring.first_goal_bonus || 0)
       : 0;
 
@@ -546,7 +534,12 @@ Deno.serve(async (req) => {
       });
     }
 
-    const names = filledPicks.map((p: any) => normalizeName(p.player_name));
+    // Only the trusted automatic sync may preserve points for unresolved picks.
+    const unresolved = new Set<string>(
+      auth.via === "cron" && Array.isArray(body.unresolved_pick_ids)
+        ? body.unresolved_pick_ids.map(String) : [],
+    );
+    const names = filledPicks.map((p: any) => duplicateKey(p.player_name));
     if (new Set(names).size !== names.length) {
       return json(
         {
@@ -565,7 +558,7 @@ Deno.serve(async (req) => {
     totalsByUserId.set(slot2.id, 0);
 
     for (const pick of picks || []) {
-      const points = pickPoints(
+      const points = unresolved.has(String(pick.id)) ? Number(pick.points || 0) : pickPoints(
         String(pick.player_name || ""),
         Number(pick.goals || 0),
         Number(pick.assists || 0),

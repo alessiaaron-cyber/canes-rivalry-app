@@ -4,6 +4,7 @@
 // Settings-aware notification routing
 // =========================
 
+import { gameRoster, resolveName, resolvePicks, rosterNamesById } from "../_shared/player-identity.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 
@@ -136,50 +137,6 @@ function formatReminderBody(game: any) {
 // NAME MATCHING
 // =========================
 
-function normalizeName(name: any) {
-  return String(name || "")
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/,/g, " ")
-    .replace(/-/g, " ")
-    .replace(/[^a-z0-9\s]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function nameParts(name: any) {
-  return normalizeName(name).split(" ").filter(Boolean);
-}
-
-function sortedNameKey(name: any) {
-  return [...nameParts(name)].sort().join(" ");
-}
-
-function lastName(name: any) {
-  const parts = nameParts(name);
-  return parts.length ? parts[parts.length - 1] : "";
-}
-
-function nameMatches(a: any, b: any) {
-  const aNormal = normalizeName(a);
-  const bNormal = normalizeName(b);
-
-  if (!aNormal || !bNormal) return false;
-  if (aNormal === bNormal) return true;
-  if (sortedNameKey(aNormal) === sortedNameKey(bNormal)) return true;
-
-  const aLast = lastName(aNormal);
-  const bLast = lastName(bNormal);
-
-  return !!aLast && !!bLast && aLast === bLast;
-}
-
-function resolveRosterName(raw: string, roster: string[]) {
-  if (!raw) return "";
-  return roster.find((r) => nameMatches(r, raw)) || raw;
-}
-
 function shortName(name: any) {
   const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
   return parts.length >= 2 ? parts[parts.length - 1] : String(name || "").trim();
@@ -214,6 +171,7 @@ function buildPlayerMap(pbp: any, box: any) {
   walk(pbp);
   walk(box);
 
+  for (const [id, name] of rosterNamesById(pbp)) map.set(id, name);
   return map;
 }
 
@@ -274,7 +232,7 @@ function parseScoring(pbp: any, box: any) {
     }
   }
 
-  return { stats, firstGoal, scoringPlays };
+  return { stats, firstGoal, scoringPlays, lineup: [...gameRoster(pbp, map).values()] };
 }
 
 function scoringPlayKeysForIncrease(
@@ -288,26 +246,18 @@ function scoringPlayKeysForIncrease(
   const keys = new Set<string>();
 
   if (newGoals > oldGoals) {
-    const goalPlays = scoringPlays.filter((play) => nameMatches(play.scorer, playerName));
+    const goalPlays = scoringPlays.filter((play) => play.scorer === playerName);
     goalPlays.slice(oldGoals, newGoals).forEach((play) => keys.add(play.key));
   }
 
   if (newAssists > oldAssists) {
     const assistPlays = scoringPlays.filter((play) =>
-      play.assists.some((assist) => nameMatches(assist, playerName))
+      play.assists.includes(playerName)
     );
     assistPlays.slice(oldAssists, newAssists).forEach((play) => keys.add(play.key));
   }
 
   return [...keys];
-}
-
-function findStatForPick(stats: Map<string, { goals: number; assists: number }>, pickName: string) {
-  for (const [nhlName, stat] of stats.entries()) {
-    if (nameMatches(nhlName, pickName)) return { nhlName, ...stat };
-  }
-
-  return { nhlName: "", goals: 0, assists: 0 };
 }
 
 // =========================
@@ -364,7 +314,7 @@ function pickPoints(
 ) {
   const g = Number(goals || 0);
   const a = Number(assists || 0);
-  const bonus = playerName && firstGoal && nameMatches(playerName, firstGoal) && g > 0
+  const bonus = playerName && firstGoal && playerName === firstGoal && g > 0
     ? Number(scoring.first_goal_bonus || 0)
     : 0;
 
@@ -372,7 +322,7 @@ function pickPoints(
 }
 
 function bonusIncluded(playerName: string, goals: number, firstGoal: string) {
-  return !!playerName && !!firstGoal && nameMatches(playerName, firstGoal) && Number(goals || 0) > 0;
+  return !!playerName && !!firstGoal && playerName === firstGoal && Number(goals || 0) > 0;
 }
 
 function winner(a: number, j: number, slot1?: any, slot2?: any) {
@@ -1185,7 +1135,7 @@ async function maybeApplyCarryForwardPicks({
 // FINALIZATION
 // =========================
 
-async function callFinalizeGame(gameId: number) {
+async function callFinalizeGame(gameId: number, unresolved: string[]) {
   const res = await fetch(`${SUPABASE_URL}/functions/v1/finalize-game`, {
     method: "POST",
     headers: {
@@ -1196,6 +1146,7 @@ async function callFinalizeGame(gameId: number) {
     },
     body: JSON.stringify({
       game_id: gameId,
+      unresolved_pick_ids: unresolved,
     }),
   });
 
@@ -1382,8 +1333,8 @@ Deno.serve(async (req) => {
       throw new Error("Missing rivalry slot profiles");
     }
 
-    const { stats, firstGoal, scoringPlays } = parseScoring(pbp, box);
-    const firstGoalResolved = resolveRosterName(firstGoal, roster);
+    const { stats, firstGoal, scoringPlays, lineup } = parseScoring(pbp, box);
+    const displayScorer = resolveName(firstGoal, roster, false) || firstGoal;
 
     let carryForward = {
       applied: false,
@@ -1395,7 +1346,7 @@ Deno.serve(async (req) => {
     const carryForwardResult = await maybeApplyCarryForwardPicks({
       seasonId: Number(season.id),
       game,
-      firstGoalResolved,
+      firstGoalResolved: firstGoal,
       picks,
     });
 
@@ -1409,6 +1360,12 @@ Deno.serve(async (req) => {
     if (carryForwardResult.applied) {
       picks = carryForwardResult.picks;
     }
+
+    const identities = resolvePicks(picks, lineup, roster);
+    const unresolved: string[] = [];
+    const firstGoalResolved = firstGoal
+      ? [...identities].find(([, name]) => name === firstGoal)?.[0] || displayScorer
+      : "";
 
     let oldA = 0;
     let oldJ = 0;
@@ -1426,20 +1383,26 @@ Deno.serve(async (req) => {
       const playerName = String(pick.player_name || "").trim();
       if (!playerName) continue;
 
-      const stat = findStatForPick(stats, playerName);
-
       const oldGoals = Number(pick.goals || 0);
       const oldAssists = Number(pick.assists || 0);
       const oldPoints = Number(pick.points || 0);
 
+      const nhlName = identities.get(playerName);
+      const ownerUserId = String(pick.owner_user_id || "").trim();
+      if (!nhlName) {
+        console.warn("Unmatched player; retaining saved stats", game.id, pick.pick_slot);
+        unresolved.push(String(pick.id));
+        if (ownerUserId === slot1.id) { oldA += oldPoints; newA += oldPoints; }
+        if (ownerUserId === slot2.id) { oldJ += oldPoints; newJ += oldPoints; }
+        continue;
+      }
+      const stat = stats.get(nhlName) ?? { goals: 0, assists: 0 };
       const goals = Number(stat.goals || 0);
       const assists = Number(stat.assists || 0);
       const points = pickPoints(playerName, goals, assists, firstGoalResolved, scoring);
 
       const oldHadBonus = bonusIncluded(playerName, oldGoals, firstGoalResolved);
       const newHasBonus = bonusIncluded(playerName, goals, firstGoalResolved);
-
-      const ownerUserId = String(pick.owner_user_id || "").trim();
 
       if (ownerUserId === slot1.id) {
         oldA += oldPoints;
@@ -1466,7 +1429,7 @@ Deno.serve(async (req) => {
 
         for (const playKey of scoringPlayKeysForIncrease(
           scoringPlays,
-          playerName,
+          nhlName,
           oldGoals,
           goals,
           oldAssists,
@@ -1519,7 +1482,7 @@ Deno.serve(async (req) => {
     let finalized = null;
 
     if (state === "FINAL" || state === "OFF") {
-      finalized = await callFinalizeGame(game.id);
+      finalized = await callFinalizeGame(game.id, unresolved);
       notification = finalized?.notification || null;
     } else if (changed && changes.length) {
       const message = buildNotification({
