@@ -16,12 +16,17 @@ window.CR = window.CR || {};
     const scorer = state.game?.firstGoalScorer || state.game?.first_goal_scorer || '';
     const hit = firstGoalPick(state);
 
+    const bonus = (state.scoring || CR.scoring.profile()).firstGoal;
+    if (bonus === 0) {
+      return { icon: '👑', title: 'First goal bonus disabled', detail: scorer || 'No bonus for this game.', points: '0' };
+    }
+
     if (hit) {
       return {
         icon: '👑',
         title: `${hit.player} hit first goal`,
         detail: 'First goal bonus has been awarded.',
-        points: '+1'
+        points: `+${bonus}`
       };
     }
 
@@ -37,7 +42,7 @@ window.CR = window.CR || {};
     return {
       icon: '👑',
       title: 'First goal bonus still open',
-      detail: 'The first picked Canes goal will light this up.',
+      detail: 'Pick the first Canes scorer to earn the bonus.',
       points: '—'
     };
   }

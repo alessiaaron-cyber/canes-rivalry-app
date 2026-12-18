@@ -38,12 +38,12 @@ window.CR = window.CR || {};
   function derivedDraft() { return draft().computeDraftState?.(CR.gameDay?.pregame || {}, CR.gameDay?.users || [], CR.gameDay?.draft || {}) || CR.gameDay?.draft || {}; }
   function pregameStructured() { return pregameStructuredFrom(CR.gameDay?.pregame || {}); }
   function finalData() { return { scores: clone(CR.gameDay?.live?.scores || {}), users: clone(CR.gameDay?.live?.users || {}) }; }
-  function pointsFor(pick = {}) { const explicit = Number(pick.points); if (Number.isFinite(explicit)) return explicit; return CR.gameDayModel?.pointsFor?.(pick) || ((Number(pick.goals || 0) * 2) + Number(pick.assists || 0) + (pick.firstGoal ? 1 : 0)); }
+  function pointsFor(pick = {}) { return CR.gameDayModel.pointsFor(pick); }
   function allLivePicks(users = {}) { return Object.values(users || {}).flat(); }
   function totalGoals(users = {}) { return allLivePicks(users).reduce((total, pick) => total + Number(pick.goals || 0), 0); }
   function totalAssists(users = {}) { return allLivePicks(users).reduce((total, pick) => total + Number(pick.assists || 0), 0); }
   function firstGoalHit(users = {}) { return allLivePicks(users).find((pick) => pick.firstGoal); }
-  function firstGoalSummary(users = {}, mode = CR.gameDay?.mode) { const bonus = firstGoalHit(users); if (bonus) return `${bonus.player} hit the first goal bonus.`; return mode === 'final' ? 'No first goal bonus recorded.' : 'First goal bonus still live.'; }
+  function firstGoalSummary(users = {}, mode = CR.gameDay?.mode) { if (CR.gameDay?.live?.scoring?.firstGoal === 0) return 'First goal bonus is disabled.'; const bonus = firstGoalHit(users); if (bonus) return `${bonus.player} hit the first goal bonus.`; return mode === 'final' ? 'No first goal bonus recorded.' : 'First goal bonus still live.'; }
   function leadingStatType(users = {}) { const goals = totalGoals(users); const assists = totalAssists(users); if (goals > assists) return 'Goals carried the night.'; if (assists > goals) return 'Assists drove the scoring.'; return 'Goals and assists stayed balanced.'; }
   function totalEventsText(users = {}) { return `${totalGoals(users)} goals • ${totalAssists(users)} assists`; }
   function mvpText(users = {}) { const picks = allLivePicks(users).slice().sort((a, b) => pointsFor(b) - pointsFor(a)); const topPick = picks[0]; return topPick?.player && pointsFor(topPick) > 0 ? `${topPick.player} led the rivalry card.` : 'No MVP earned.'; }
