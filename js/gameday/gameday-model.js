@@ -9,8 +9,7 @@ window.CR = window.CR || {};
 
   function ownerKeys() {
     const users = CR.identity?.getUsers?.() || [];
-    const keys = [0, 1].map((index) => userKey(users[index], index)).filter(Boolean);
-    return keys.length === 2 ? keys : ['Aaron', 'Julie'];
+    return [0, 1].map((index) => userKey(users[index] || {}, index));
   }
 
   function emptyBuckets(keys, valueFactory) {
