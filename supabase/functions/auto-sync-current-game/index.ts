@@ -234,7 +234,7 @@ function parseScoring(pbp: any, box: any) {
   let firstGoal = "";
 
   for (const play of pbp?.plays || []) {
-    if (play?.typeDescKey !== "goal") continue;
+    if (play?.typeDescKey !== "goal" || play?.periodDescriptor?.periodType === "SO") continue;
 
     const d = play.details || {};
 
@@ -428,7 +428,8 @@ function normalizeSettings(row: any): NotificationSettings {
   };
 }
 
-function isRecentlyActive(lastSeenAt: unknown) {
+function isRecentlyActive(lastSeenAt: unknown, isActive: unknown) {
+  if (isActive !== true) return false;
   if (!lastSeenAt) return false;
 
   const lastSeenMs = new Date(String(lastSeenAt)).getTime();
@@ -546,7 +547,7 @@ async function sendPushToRecipient(
   let removed = 0;
 
   for (const sub of subs || []) {
-    if (isRecentlyActive(sub.last_seen_at)) {
+    if (isRecentlyActive(sub.last_seen_at, sub.is_active)) {
       suppressed += 1;
       continue;
     }
