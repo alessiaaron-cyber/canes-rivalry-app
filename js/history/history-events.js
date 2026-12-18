@@ -357,7 +357,7 @@ window.CR = window.CR || {};
   function calculatePickPoints(pick, firstGoal, rules) {
     if (!pick.playerName) return 0;
     let points = pick.goals * rules.goal + pick.assists * rules.assist;
-    if (firstGoal && pick.playerName.trim().toLowerCase() === firstGoal.trim().toLowerCase() && pick.goals > 0) {
+    if (firstGoal && CR.playerNames.same(pick.playerName, firstGoal, CR.historyData?.players) && pick.goals > 0) {
       points += rules.firstGoalBonus;
     }
     return points;
@@ -370,7 +370,7 @@ window.CR = window.CR || {};
     const firstGoal = (form.querySelector('[data-history-first-goal="1"]')?.value || '').trim();
     const picks = [...collectSheetPicks(form, sideKey(0)), ...collectSheetPicks(form, sideKey(1))];
     const chosen = picks.map((pick) => pick.playerName).filter(Boolean);
-    if (new Set(chosen).size !== chosen.length) {
+    if (CR.playerNames.duplicates(chosen, CR.historyData?.players)) {
       throw new Error('Each player can only be picked once for a game.');
     }
 
@@ -463,8 +463,7 @@ window.CR = window.CR || {};
         const goals = parseNumber(card.querySelector('[data-history-goals="1"]')?.value);
         const assists = parseNumber(card.querySelector('[data-history-assists="1"]')?.value);
         const playerName = (card.querySelector('[data-history-pick-name="1"]')?.value || '').trim().toLowerCase();
-        let points = goals * rules.goal + assists * rules.assist;
-        if (firstGoalName && playerName === firstGoalName && goals > 0) points += rules.firstGoalBonus;
+        const points = calculatePickPoints({ playerName, goals, assists }, firstGoalName, rules);
         totals[key] += points;
         const pointNode = card.querySelector('[data-history-pick-points="1"]');
         if (pointNode) pointNode.textContent = `${points} pts`;

@@ -186,7 +186,7 @@ window.CR = window.CR || {};
     return sideKeyForSlot(owner?.rivalrySlot || owner?.rivalry_slot);
   }
 
-  function mapPicksForGame(game, picks, playerLookup, scoring) {
+  function mapPicksForGame(game, picks, playerLookup, scoring, players) {
     const bySide = { [SIDE_ONE]: [], [SIDE_TWO]: [] };
     const byUserId = users().reduce((acc, user) => {
       acc[normalizeKey(user.id)] = [];
@@ -202,7 +202,7 @@ window.CR = window.CR || {};
         const name = pick.player_name || '';
         const fallbackId = playerIdForName(name);
         const playerId = playerLookup.get(String(name).toLowerCase()) || playerLookup.get(normalizeKey(pick.player_id)) || fallbackId;
-        const firstGoal = Boolean(game.first_goal_scorer && name === game.first_goal_scorer && toNumber(pick.goals) > 0);
+        const firstGoal = Boolean(game.first_goal_scorer && CR.playerNames.same(name, game.first_goal_scorer, players) && toNumber(pick.goals) > 0);
         const normalizedPick = {
           id: pick.id ? normalizeKey(pick.id) : '',
           playerId,
@@ -223,7 +223,8 @@ window.CR = window.CR || {};
     return { bySide, byUserId };
   }
 
-  function mapGames(rows, picks, playerLookup, scoresByGame, seasons) {
+  function mapGames(rows, picks, players, scoresByGame, seasons) {
+    const playerLookup = buildPlayerLookup(players);
     const rules = new Map(seasons.map((season) => [normalizeKey(season.id), season.scoring_rules]));
     return sortGames(rows || [])
       .filter((row) => row && row.status !== 'Hidden' && isFinalGame(row))
@@ -237,7 +238,7 @@ window.CR = window.CR || {};
         const firstGoal = row.first_goal_scorer ? [`First goal: ${row.first_goal_scorer}`] : [];
         const gameType = row.game_type || 'Regular Season';
         const scoring = CR.scoring.profile(rules.get(normalizeKey(row.season_id)), gameType);
-        const mappedPicks = mapPicksForGame(row, picks, playerLookup, scoring);
+        const mappedPicks = mapPicksForGame(row, picks, playerLookup, scoring, players);
 
         return {
           id: normalizeKey(row.id),
@@ -330,7 +331,6 @@ window.CR = window.CR || {};
     CR.historyRawPicks = picksRows;
 
     const players = mapPlayers(playersRes.data || []);
-    const playerLookup = buildPlayerLookup(players);
     const scoresByGame = rowsByKey(gameScoresRes.error ? [] : gameScoresRes.data || [], 'game_id');
     const totalsBySeason = rowsByKey(seasonTotalsRes.error ? [] : seasonTotalsRes.data || [], 'season_id');
 
@@ -340,7 +340,7 @@ window.CR = window.CR || {};
       users: users(),
       seasons: mapSeasons(seasons, currentSeasonId, totalsBySeason),
       players,
-      games: mapGames(gamesRows, picksRows, playerLookup, scoresByGame, seasons)
+      games: mapGames(gamesRows, picksRows, players, scoresByGame, seasons)
     };
   }
 

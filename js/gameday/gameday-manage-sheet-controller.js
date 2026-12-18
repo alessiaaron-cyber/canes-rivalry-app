@@ -120,8 +120,9 @@ window.CR = window.CR || {};
       const sidePicks = resolveSidePicks(bufferPregame, sideKey, sideIndex);
       const selected = pickLabel(sidePicks?.[index] || '');
       const options = [''].concat(roster().map((player) => player.name)).map((name) => {
-        const disabled = !picksEnabled || (name && selectedPlayers.includes(name) && name !== selected);
-        return `<option value="${name}" ${name === selected ? 'selected' : ''} ${disabled ? 'disabled' : ''}>${name || 'Open slot'}</option>`;
+        const current = name === selected || CR.playerNames.same(name, selected, roster());
+        const disabled = !picksEnabled || (!current && selectedPlayers.some((pick) => CR.playerNames.same(name, pick, roster())));
+        return `<option value="${name}" ${current ? 'selected' : ''} ${disabled ? 'disabled' : ''}>${name || 'Open slot'}</option>`;
       }).join('');
       return `<div class="gd-sheet-pick ${!picksEnabled ? 'is-disabled' : ''}"><strong>${state().displayName?.(sideIndex, source()) || `Player ${sideIndex + 1}`} Pick ${index + 1}</strong><small>${picksEnabled ? 'Override displayed player' : 'Locked'}</small><select class="gd-sheet-select" data-side-key="${sideKey}" data-index="${index}" ${picksEnabled ? '' : 'disabled'}>${options}</select></div>`;
     }).join('')).join('');
