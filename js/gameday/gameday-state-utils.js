@@ -89,7 +89,7 @@ window.CR = window.CR || {};
   function claimedOwner(gameDay = {}, playerName = '') {
     const source = { users: gameDay.users };
     const keys = sideKeys(source);
-    const key = keys.find((candidate) => pickLabels(gameDay.pregame?.[candidate] || []).includes(playerName));
+    const key = keys.find((candidate) => pickLabels(gameDay.pregame?.[candidate] || []).some((name) => CR.playerNames.same(name, playerName, gameDay.roster)));
     if (!key) return '';
     return displayName(keys.indexOf(key), source);
   }
