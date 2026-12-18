@@ -31,21 +31,9 @@ window.CR = window.CR || {};
   }
 
   function seasonScoringSystems(row = {}) {
-    const rules = row.scoring_rules || {};
-    const regular = rules.regular || {};
-    const playoffs = rules.playoffs || {};
-
     return {
-      Regular: {
-        firstGoal: toNumber(regular.first_goal_bonus, 1),
-        goal: toNumber(regular.goal, 2),
-        assist: toNumber(regular.assist, 1)
-      },
-      Playoffs: {
-        firstGoal: toNumber(playoffs.first_goal_bonus, 1),
-        goal: toNumber(playoffs.goal, 2),
-        assist: toNumber(playoffs.assist, 1)
-      }
+      Regular: CR.scoring.profile(row.scoring_rules, 'regular'),
+      Playoffs: CR.scoring.profile(row.scoring_rules, 'playoffs')
     };
   }
 
@@ -193,19 +181,12 @@ window.CR = window.CR || {};
     return lookup;
   }
 
-  function pickPoints(pick, firstGoalScorer) {
-    const goals = toNumber(pick.goals);
-    const assists = toNumber(pick.assists);
-    const firstGoal = Boolean(firstGoalScorer && pick.player_name === firstGoalScorer && goals > 0);
-    return (goals * 2) + assists + (firstGoal ? 2 : 0);
-  }
-
   function ownerSideKey(ownerUserId) {
     const owner = users().find((user) => normalizeKey(user.id) === normalizeKey(ownerUserId));
     return sideKeyForSlot(owner?.rivalrySlot || owner?.rivalry_slot);
   }
 
-  function mapPicksForGame(game, picks, playerLookup) {
+  function mapPicksForGame(game, picks, playerLookup, scoring) {
     const bySide = { [SIDE_ONE]: [], [SIDE_TWO]: [] };
     const byUserId = users().reduce((acc, user) => {
       acc[normalizeKey(user.id)] = [];
@@ -221,6 +202,7 @@ window.CR = window.CR || {};
         const name = pick.player_name || '';
         const fallbackId = playerIdForName(name);
         const playerId = playerLookup.get(String(name).toLowerCase()) || playerLookup.get(normalizeKey(pick.player_id)) || fallbackId;
+        const firstGoal = Boolean(game.first_goal_scorer && name === game.first_goal_scorer && toNumber(pick.goals) > 0);
         const normalizedPick = {
           id: pick.id ? normalizeKey(pick.id) : '',
           playerId,
@@ -228,8 +210,8 @@ window.CR = window.CR || {};
           player: name,
           goals: toNumber(pick.goals),
           assists: toNumber(pick.assists),
-          firstGoal: Boolean(game.first_goal_scorer && name === game.first_goal_scorer && toNumber(pick.goals) > 0),
-          points: toNumber(pick.points, pickPoints(pick, game.first_goal_scorer)),
+          firstGoal,
+          points: CR.scoring.pointsFor({ ...pick, firstGoal }, scoring),
           ownerUserId: normalizeKey(owner?.id || ownerUserId),
           owner_user_id: normalizeKey(owner?.id || ownerUserId)
         };
@@ -241,7 +223,8 @@ window.CR = window.CR || {};
     return { bySide, byUserId };
   }
 
-  function mapGames(rows, picks, playerLookup, scoresByGame) {
+  function mapGames(rows, picks, playerLookup, scoresByGame, seasons) {
+    const rules = new Map(seasons.map((season) => [normalizeKey(season.id), season.scoring_rules]));
     return sortGames(rows || [])
       .filter((row) => row && row.status !== 'Hidden' && isFinalGame(row))
       .map((row) => {
@@ -253,7 +236,8 @@ window.CR = window.CR || {};
         const winnerName = displayNameForUserId(winnerUserId);
         const firstGoal = row.first_goal_scorer ? [`First goal: ${row.first_goal_scorer}`] : [];
         const gameType = row.game_type || 'Regular Season';
-        const mappedPicks = mapPicksForGame(row, picks, playerLookup);
+        const scoring = CR.scoring.profile(rules.get(normalizeKey(row.season_id)), gameType);
+        const mappedPicks = mapPicksForGame(row, picks, playerLookup, scoring);
 
         return {
           id: normalizeKey(row.id),
@@ -356,7 +340,7 @@ window.CR = window.CR || {};
       users: users(),
       seasons: mapSeasons(seasons, currentSeasonId, totalsBySeason),
       players,
-      games: mapGames(gamesRows, picksRows, playerLookup, scoresByGame)
+      games: mapGames(gamesRows, picksRows, playerLookup, scoresByGame, seasons)
     };
   }
 

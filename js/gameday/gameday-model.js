@@ -62,7 +62,7 @@ window.CR = window.CR || {};
       return JSON.parse(JSON.stringify(value));
     },
     pointsFor(pick = {}) {
-      return (Number(pick.goals || 0) * 2) + Number(pick.assists || 0) + (pick.firstGoal ? 2 : 0);
+      return CR.scoring.pointsFor(pick, CR.gameDay?.live?.scoring);
     },
     momentTier(kind) {
       if (kind === 'assist') return 'light';
