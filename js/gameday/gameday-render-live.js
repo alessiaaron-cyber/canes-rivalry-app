@@ -54,7 +54,7 @@ window.CR = window.CR || {};
 
   function renderSectionHeader({ title, carryover, isPlayoffs, playoffLabel = 'Playoffs', stakesLabel = 'High Stakes', manage = true }) {
     const pills = [
-      carryover?.active ? '<span class="gd-inline-note gd-inline-note-warning">Carryover</span>' : '',
+      carryover?.active ? '<span class="cr-pill cr-carryover">↻ Carryover</span>' : '',
       isPlayoffs ? `<span class="gd-inline-note gd-inline-note-playoff">${stakesLabel || playoffLabel}</span>` : ''
     ].filter(Boolean).join('');
     return `<div class="gd-section-header"><div class="gd-section-title-row"><div class="gd-label">${title}</div>${manage ? '<button class="gd-manage-tiny gd-header-action" data-action="open-manage" type="button">Manage</button>' : ''}</div>${pills ? `<div class="gd-section-meta-row">${pills}</div>` : ''}</div>`;

@@ -143,3 +143,10 @@
   .cr-action-row { align-items: flex-start; }
   .manage-row-actions { gap: 10px; }
 }
+.cr-action-copy strong.cr-action-title-badged {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.cr-action-row:has(.cr-action-title-badged) { align-items: center; }

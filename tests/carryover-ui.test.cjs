@@ -13,6 +13,7 @@ test('History shows carryover only on games with filled carryover picks', () => 
   ];
   const html = CR.historyRender.renderAllGames({ gameLog: ['1', '2', '3'].map(id => ({ id })) });
   assert.equal(html.match(/↻ Carryover/g)?.length, 1);
+  assert.match(html, /Regular<\/span><span class="cr-pill cr-carryover">↻ Carryover/);
   assert(!html.split('history-game-2"')[1].includes('Carryover'));
 });
 
@@ -22,6 +23,8 @@ test('Schedule distinguishes assigned priority from a fresh draft', () => {
   }));
   const html = CR.manageRenderModules.schedule.renderScheduleView({ manageDataLoaded: true, schedule });
   assert.equal(html.match(/↻ Carryover/g)?.length, 1);
+  assert.match(html, /cr-action-title-badged">[^<]+<span class="cr-pill cr-carryover">↻ Carryover<\/span><\/strong>/);
+  assert(html.includes("Protected\u00a0final"));
   assert(html.includes('Test assigned first'));
   assert(html.includes('Test picks first'));
 });
