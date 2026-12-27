@@ -25,6 +25,8 @@ webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
 const ALLOWED_NHL_STATES = ["FUT", "PRE", "LIVE", "CRIT", "FINAL", "OFF"];
 const FORCE_SYNC_STATES = ["LIVE", "CRIT", "FINAL", "OFF"];
 
+const MINUTE_MS = 60_000;
+const MAX_GAME_AGE_MS = 12 * 60 * MINUTE_MS;
 const PRE_GAME_WINDOW_MS = 30 * 60 * 1000;
 const POST_GAME_WINDOW_MS = 4.5 * 60 * 60 * 1000;
 const PICK_REMINDER_WINDOW_MS = 75 * 60 * 1000;
@@ -976,13 +978,41 @@ function buildNotification({
 // GAME SELECTION
 // =========================
 
+// Use clock slots and the existing sync timestamp so cold starts observe
+// the same cooldown. Never write a successful sync time on a failed fetch.
+function pollSkipReason(game: any, state: string, now: number) {
+  const start = gameStartMs(game);
+  if (!start || now < start - PRE_GAME_WINDOW_MS || now >= start + MAX_GAME_AGE_MS) {
+    return "outside-poll-limit";
+  }
+
+  const minute = Math.floor((now - start) / MINUTE_MS);
+  if (state === "FINAL" || state === "OFF") {
+    return minute % 5 ? "finalization-retry" : null;
+  }
+  if (minute < -5 && state !== "LIVE" && state !== "CRIT") {
+    return minute % 5 ? "pregame-cooldown" : null;
+  }
+
+  // Allow a fresh burst at the transition to minute-by-minute polling.
+  const baseline = Math.max(start - 5 * MINUTE_MS, toTime(game.last_synced_at) ?? 0);
+  const gap = (now - baseline) / MINUTE_MS;
+  const interval = gap >= 15 ? 10 : gap >= 3 ? 3 : 1;
+  return minute % interval ? "sync-backoff" : null;
+}
+
 async function getCurrentCandidateGame(seasonId: number) {
+  // An unfinished game must not monopolize the queue. Date-only games
+  // use the same noon UTC fallback as gameStartMs.
+  const cutoff = Date.now() - MAX_GAME_AGE_MS;
+  const firstDate = new Date(cutoff + 12 * 60 * MINUTE_MS).toISOString().slice(0, 10);
   const { data: game, error } = await db
     .from("games")
     .select("*")
     .eq("season_id", seasonId)
     .neq("status", "Final")
     .neq("status", "Hidden")
+    .or(`game_start_time.gt.${new Date(cutoff).toISOString()},and(game_start_time.is.null,game_date.gte.${firstDate})`)
     .order("game_start_time", { ascending: true, nullsFirst: false })
     .order("game_number", { ascending: true })
     .limit(1)
@@ -1127,9 +1157,14 @@ Deno.serve(async (req) => {
       });
     }
 
+    const skipped = pollSkipReason(game, storedState, Date.now());
+    if (skipped) return json({ ok: true, skipped, reminderNotification });
+
+    const signal = AbortSignal.timeout(15_000);
+    console.info("auto-sync: starting two game feed requests");
     const [pbpRes, boxRes] = await Promise.all([
-      fetch(`${NHL_BASE}/gamecenter/${game.nhl_game_id}/play-by-play`),
-      fetch(`${NHL_BASE}/gamecenter/${game.nhl_game_id}/boxscore`),
+      fetch(`${NHL_BASE}/gamecenter/${game.nhl_game_id}/play-by-play`, { signal }),
+      fetch(`${NHL_BASE}/gamecenter/${game.nhl_game_id}/boxscore`, { signal }),
     ]);
 
     if (!pbpRes.ok) throw new Error(`NHL play-by-play fetch failed: ${pbpRes.status}`);
