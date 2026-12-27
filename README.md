@@ -2,6 +2,8 @@
 
 Canes Rivalry is a mobile-first Progressive Web App for tracking a two-player Carolina Hurricanes rivalry during the season. It supports Game Day picks, live scoring, season history, roster and schedule management, push notifications, and authenticated access through Supabase.
 
+Independent fan project. No affiliation with or endorsement by the NHL or the Carolina Hurricanes.
+
 The application now lives at the repository root and deploys directly from GitHub Pages at `/canes-rivalry-app/`.
 
 ## Current Capabilities
@@ -112,3 +114,9 @@ http://localhost:8000/
 
 - `main` is the active production branch.
 - `main-backup-before-v2` contains the pre-promotion backup of the previous main branch.
+
+## Rights and licensing
+
+Canes Rivalry is for private, noncommercial use by two players. The creator reserves all rights in the original application code to the extent protected by law. No open-source license is granted. Obtain permission before copying, modifying or distributing that code except where applicable law permits otherwise.
+
+Third-party materials retain their own terms. See the [third-party notices](THIRD_PARTY_NOTICES.md) and [content rights register](CONTENT_RIGHTS_REGISTER.md). Authorization for automated NHL data access remains unresolved. No trademark clearance is claimed.
