@@ -12,7 +12,7 @@ window.CR = window.CR || {};
       .replace(/'/g, '&#039;');
   }
 
-  function shell(message, body, actions = '') {
+  function shell(message, body, actions = '', footnote = 'Game day picks, rivalry tracking, and season history.') {
     return `
       <div class="auth-screen">
         <div class="auth-card">
@@ -32,7 +32,7 @@ window.CR = window.CR || {};
 
           ${actions ? `<div class="auth-actions">${actions}</div>` : ''}
 
-          <div class="auth-footnote">Game day picks, rivalry tracking, and season history.</div>
+          <div class="auth-footnote">${footnote}</div>
         </div>
       </div>
     `;
@@ -54,7 +54,8 @@ window.CR = window.CR || {};
         </form>
 
         <div class="auth-status" id="authStatus"></div>
-      `
+      `,
+      'Independent fan project. No affiliation with or endorsement by the NHL or the Carolina Hurricanes.'
     );
   }
 

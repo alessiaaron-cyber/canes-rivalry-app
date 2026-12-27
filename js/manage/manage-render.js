@@ -102,6 +102,7 @@ window.CR.manageRenderModules = window.CR.manageRenderModules || {};
           <button class="mini-button cr-button secondary" type="button" data-manage-open-profile-editor>Edit Profile</button>
           <button class="mini-button cr-button signout" type="button" data-manage-sign-out>Sign out</button>
         </div>
+        <div class="account-panel-meta">Independent fan project. No affiliation with or endorsement by the NHL or the Carolina Hurricanes.</div>
       </section>
     `;
   }
